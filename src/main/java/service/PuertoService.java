@@ -1,11 +1,14 @@
 package service;
 
+import concurrency.BarcoThreadUI;
+import concurrency.CamionThreadUI;
 import model.Barco;
 import model.Contenedor;
 import concurrency.BarcoThread;
 import concurrency.CamionThread;
 import repository.Almacen;
 import repository.Muelle;
+import ui.PuertoUI;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -82,5 +85,40 @@ public class PuertoService {
             barcos.add(new Barco("B" + i, "Barco-" + i, contenedores));
         }
         return barcos;
+    }
+    public void iniciarConUI() throws InterruptedException {
+        PuertoUI ui = new PuertoUI(CAPACIDAD_MUELLE, CAPACIDAD_ALMACEN, CANTIDAD_GRUAS, CANTIDAD_CAMIONES);
+        ui.log("=== SIMULACION PUERTO DE CONTENEDORES ===");
+
+        List<Barco> barcos = crearBarcos();
+        ExecutorService poolBarcos = Executors.newFixedThreadPool(CANTIDAD_BARCOS);
+        ExecutorService poolCamiones = Executors.newFixedThreadPool(CANTIDAD_CAMIONES);
+
+        int contenedoresTotales = CANTIDAD_BARCOS * CONTENEDORES_POR_BARCO;
+        int base = contenedoresTotales / CANTIDAD_CAMIONES;
+        int resto = contenedoresTotales % CANTIDAD_CAMIONES;
+
+        for (int i = 0; i < CANTIDAD_CAMIONES; i++) {
+            int carga = (i < resto) ? base + 1 : base;
+            poolCamiones.submit(new CamionThreadUI("C" + (i + 1), almacen, carga, ui));
+        }
+
+        for (Barco barco : barcos) {
+            ui.actualizarBarco(barco.getNombre(), "ESPERANDO");
+            poolBarcos.submit(new BarcoThreadUI(barco, muelle, almacen, poolGruas, ui));
+            Thread.sleep(500); // delay entre barcos
+        }
+
+        poolBarcos.shutdown();
+        poolBarcos.awaitTermination(2, TimeUnit.MINUTES);
+
+        poolGruas.shutdown();
+        poolGruas.awaitTermination(2, TimeUnit.MINUTES);
+
+        poolCamiones.shutdown();
+        poolCamiones.awaitTermination(2, TimeUnit.MINUTES);
+
+        ui.log("\n=== SIMULACION FINALIZADA ===");
+        ui.log("Contenedores restantes en almacen: " + almacen.getOcupacion());
     }
 }

@@ -4,6 +4,6 @@ public class Main {
 
     public static void main(String[] args) throws InterruptedException {
         PuertoService puerto = new PuertoService();
-        puerto.iniciar();
+        puerto.iniciarConUI();
     }
 }
